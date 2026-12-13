@@ -1,0 +1,14 @@
+{
+  "name": "splitledger-server",
+  "private" : true, 
+  "version": "1.0.0",
+  "description": "",
+  "main": "src/services/money.js",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}
