@@ -1,12 +1,14 @@
 import express from "express";
 import authRouter from "./routes/auth.js";
 import groupsRouter from "./routes/groups.js";
+import expensesRouter from "./routes/expenses.js";
 import { computeNetBalances, simplifyDebts } from "./services/ledger.js";
 
 const app = express();
 app.use(express.json());   // middleware: parses JSON bodies into req.body
 app.use("/api/auth", authRouter);
 app.use("/api/groups", groupsRouter);
+app.use("/api/groups/:groupId/expenses", expensesRouter);
 
 app.get("/health", (req, res) => res.json({ ok: true }));
 
