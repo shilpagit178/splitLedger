@@ -1,6 +1,8 @@
 import { Router } from "express";
 import Group from "../models/Group.js";
+import User from "../models/User.js";
 import { requireAuth } from "../middleware/auth.js";
+import { requireMember } from "../middleware/group.js";
 import { validate } from "../middleware/validate.js";
 import { createGroupSchema, joinGroupSchema } from "../validation/schemas.js";
 
@@ -19,6 +21,17 @@ router.post("/", validate(createGroupSchema), async (req, res) => {
 router.get("/", async (req, res) => {
   const groups = await Group.find({ members: req.user._id }).sort({ createdAt: -1 });
   res.json({ groups: groups.map(publicGroup) });
+});
+
+router.get("/:groupId", requireMember, async (req, res) => {
+  const users = await User.find({ _id: { $in: req.group.members } }).select("name");
+  res.json({
+    group: {
+      ...publicGroup(req.group),
+      createdBy: req.group.createdBy,
+      members: users.map((u) => ({ id: u._id, name: u.name })),
+    },
+  });
 });
 
 router.post("/join", validate(joinGroupSchema), async (req, res) => {

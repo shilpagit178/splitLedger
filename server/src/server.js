@@ -1,5 +1,10 @@
 import app from "./app.js";
 import { connectDB } from "./db.js";
 
-await connectDB(process.env.MONGO_URI);   // connect first, then accept requests
-app.listen(3000, () => console.log("API on http://localhost:3000"));
+for (const key of ["MONGO_URI", "JWT_SECRET"]) {
+  if (!process.env[key]) throw new Error(`${key} is not set`);   // fail fast, with a clear message
+}
+
+await connectDB(process.env.MONGO_URI);
+const port = process.env.PORT ?? 3000;
+app.listen(port, () => console.log(`API on port ${port}`));

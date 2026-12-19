@@ -1,27 +1,43 @@
 import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import { rateLimit } from "express-rate-limit";
 import authRouter from "./routes/auth.js";
 import groupsRouter from "./routes/groups.js";
 import expensesRouter from "./routes/expenses.js";
 import balancesRouter from "./routes/balances.js";
-import { computeNetBalances, simplifyDebts } from "./services/ledger.js";
 
 const app = express();
-app.use(express.json());   // middleware: parses JSON bodies into req.body
+
+// Behind Render's proxy, trust the forwarded client IP only in production.
+if (process.env.NODE_ENV === "production") app.set("trust proxy", 1);
+
+app.use(helmet());
+app.use(cors({
+  origin: (process.env.CLIENT_ORIGIN ?? "http://localhost:5173")
+    .split(",")
+    .map((origin) => origin.trim()),
+}));
+app.use(express.json());
+
+app.get("/health", (req, res) => res.json({ ok: true }));
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: Number(process.env.AUTH_RATE_LIMIT ?? 20),
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "too many attempts, try again later" },
+});
+app.use("/api/auth/login", authLimiter);
+app.use("/api/auth/signup", authLimiter);
+
 app.use("/api/auth", authRouter);
 app.use("/api/groups", groupsRouter);
 app.use("/api/groups/:groupId/expenses", expensesRouter);
 app.use("/api/groups/:groupId/balances", balancesRouter);
 
-app.get("/health", (req, res) => res.json({ ok: true }));
-
-app.post("/api/balances", (req, res) => {
-  try {
-    const balances = computeNetBalances(req.body.expenses);
-    res.json({ balances, settlements: simplifyDebts(balances) });
-  } catch (err) {
-    res.status(400).json({ error: err.message });
-  }
-});
+app.use((req, res) => res.status(404).json({ error: "not found" }));
 
 // error handler: Express recognises it by its 4 parameters
 app.use((err, req, res, next) => {
