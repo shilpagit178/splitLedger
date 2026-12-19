@@ -1,19 +1,18 @@
 import { Router } from "express";
 import Group from "../models/Group.js";
 import { requireAuth } from "../middleware/auth.js";
+import { validate } from "../middleware/validate.js";
+import { createGroupSchema, joinGroupSchema } from "../validation/schemas.js";
 
 const router = Router();
 router.use(requireAuth);   // every route below needs a logged-in user
 
-const isText = (x) => typeof x === "string" && x.trim() !== "";
 const publicGroup = (g) => ({
   id: g._id, name: g.name, members: g.members, inviteCode: g.inviteCode, createdAt: g.createdAt,
 });
 
-router.post("/", async (req, res) => {
-  const { name } = req.body ?? {};
-  if (!isText(name)) return res.status(400).json({ error: "name is required" });
-  const group = await Group.create({ name, createdBy: req.user._id, members: [req.user._id] });
+router.post("/", validate(createGroupSchema), async (req, res) => {
+  const group = await Group.create({ name: req.body.name, createdBy: req.user._id, members: [req.user._id] });
   res.status(201).json({ group: publicGroup(group) });
 });
 
@@ -22,11 +21,9 @@ router.get("/", async (req, res) => {
   res.json({ groups: groups.map(publicGroup) });
 });
 
-router.post("/join", async (req, res) => {
-  const { inviteCode } = req.body ?? {};
-  if (!isText(inviteCode)) return res.status(400).json({ error: "inviteCode is required" });
+router.post("/join", validate(joinGroupSchema), async (req, res) => {
   const group = await Group.findOneAndUpdate(
-    { inviteCode: inviteCode.trim() },
+    { inviteCode: req.body.inviteCode },
     { $addToSet: { members: req.user._id } },
     { returnDocument: "after" }
   );
