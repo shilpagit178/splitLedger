@@ -2,6 +2,9 @@
   "name": "splitledger-server",
   "private": true,
   "version": "1.0.0",
+  "engines": {
+    "node": ">=20"
+  },
   "description": "",
   "main": "src/services/money.js",
   "type": "module",

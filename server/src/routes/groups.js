@@ -1,4 +1,5 @@
 import { Router } from "express";
+import Expense from "../models/Expense.js";
 import Group from "../models/Group.js";
 import User from "../models/User.js";
 import { requireAuth } from "../middleware/auth.js";
@@ -32,6 +33,15 @@ router.get("/:groupId", requireMember, async (req, res) => {
       members: users.map((u) => ({ id: u._id, name: u.name })),
     },
   });
+});
+
+router.delete("/:groupId", requireMember, async (req, res) => {
+  if (String(req.group.createdBy) !== String(req.user._id)) {
+    return res.status(403).json({ error: "only the group creator can delete the group" });
+  }
+  await Expense.deleteMany({ groupId: req.group._id });
+  await req.group.deleteOne();
+  res.status(204).end();
 });
 
 router.post("/join", validate(joinGroupSchema), async (req, res) => {

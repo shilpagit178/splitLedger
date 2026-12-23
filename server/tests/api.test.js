@@ -1,6 +1,7 @@
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
+import Expense from "../src/models/Expense.js";
 
 // must be set BEFORE the app is imported: the rate limiter reads it at import time
 process.env.AUTH_RATE_LIMIT = "1000";
@@ -176,5 +177,27 @@ describe("expenses and balances", () => {
   test("after the delete everyone is settled", async () => {
     const { json } = await api("GET", `/api/groups/${group.id}/balances`, { token: users.shilpa.token });
     assert.deepStrictEqual(json.settlements, []);
+  });
+});
+
+describe("group deletion", () => {
+  test("only the creator can delete a group, and its expenses are deleted too", async () => {
+    const { status: expenseStatus } = await api("POST", `/api/groups/${group.id}/expenses`, {
+      token: users.shilpa.token,
+      body: {
+        description: "Cleanup test",
+        totalPaise: 100,
+        payer: users.shilpa.id,
+        splitType: "equal",
+        participants: [{ userId: users.shilpa.id }, { userId: users.amit.id }],
+      },
+    });
+    assert.equal(expenseStatus, 201);
+
+    const path = `/api/groups/${group.id}`;
+    assert.equal((await api("DELETE", path, { token: users.amit.token })).status, 403);
+    assert.equal((await api("DELETE", path, { token: users.shilpa.token })).status, 204);
+    assert.equal(await Expense.countDocuments({ groupId: group.id }), 0);
+    assert.equal((await api("GET", path, { token: users.shilpa.token })).status, 404);
   });
 });
