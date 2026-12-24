@@ -16,6 +16,22 @@ export default function ProfilePage() {
         </div>
       </div>
       <button onClick={logout} className={btnSecondary}>Log out</button>
+      <a
+        href="https://github.com/shilpagit178"
+        target="_blank"
+        rel="noreferrer"
+        title="Built by Shilpa Kumari"
+        aria-label="Built by Shilpa Kumari, open GitHub profile"
+        className="fixed bottom-4 right-4 z-10"
+      >
+        <img
+          src="https://github.com/shilpagit178.png?size=96"
+          alt=""
+          width={48}
+          height={48}
+          className="h-12 w-12 rounded-full border-2 border-white shadow-md"
+        />
+      </a>
     </div>
   );
 }

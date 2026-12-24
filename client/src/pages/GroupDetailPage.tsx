@@ -5,7 +5,7 @@ import { api } from "../api/client";
 import type { Balances, Expense, GroupDetail } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { formatPaise } from "../lib/money";
-import { btnPrimary, btnSecondary, card } from "../components/ui";
+import { btnPrimary, btnSecondary, card, input } from "../components/ui";
 import AddExpenseDialog from "../components/AddExpenseDialog";
 
 type Tab = "expenses" | "balances" | "people";
@@ -22,6 +22,7 @@ export default function GroupDetailPage() {
   const [tab, setTab] = useState<Tab>("expenses");
   const [copied, setCopied] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [guestName, setGuestName] = useState("");
   const qc = useQueryClient();
   const del = useMutation({
     mutationFn: (expenseId: string) => api(`/groups/${id}/expenses/${expenseId}`, { method: "DELETE" }),
@@ -52,6 +53,13 @@ export default function GroupDetailPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["expenses", id] });
       qc.invalidateQueries({ queryKey: ["balances", id] });
+    },
+  });
+  const addGuest = useMutation({
+    mutationFn: (name: string) => api(`/groups/${id}/guests`, { method: "POST", body: { name } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["group", id] });
+      setGuestName("");
     },
   });
 
@@ -125,14 +133,14 @@ export default function GroupDetailPage() {
           {expenses.data?.map((e) => {
             const part = myPart(e);
             return (
-              <div key={e.id} className="flex items-center justify-between border-t border-slate-200 p-4 first:border-t-0">
-                <div>
+              <div key={e.id} className="flex items-center justify-between gap-3 border-t border-slate-200 p-4 first:border-t-0">
+                <div className="min-w-0">
                   <p className="font-semibold">{e.description}</p>
                   <p className="text-sm text-slate-600">
                     {who(e.payer)} paid <span className="tabular-nums">{formatPaise(e.totalPaise)}</span> · {new Date(e.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
                   </p>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1">
                   {part && (
                     <div className="text-right">
                       <p className="text-xs text-slate-600">{part.label}</p>
@@ -163,7 +171,7 @@ export default function GroupDetailPage() {
           {balances.data?.settlements.map((s, i) => (
             <div key={i} className="flex items-center gap-3 border-t border-slate-200 py-3 first:border-t-0">
               <p className="flex-1">
-                {who(s.from)} {s.from === user?.id ? "pay" : "pays"} {who(s.to)} <b className="tabular-nums">{formatPaise(s.amount)}</b>
+                {who(s.from)} {s.from === user?.id ? "pay" : "pays"} {who(s.to)} <b className="block tabular-nums">{formatPaise(s.amount)}</b>
               </p>
               {(s.from === user?.id || s.to === user?.id) && (
                 <button onClick={() => settle.mutate(s)} disabled={settle.isPending} className={`${btnSecondary} h-11 px-3 text-sm`}>
@@ -196,9 +204,20 @@ export default function GroupDetailPage() {
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 font-bold text-emerald-800">{m.name[0]?.toUpperCase()}</span>
                 <span className="flex-1">{m.id === user?.id ? `${m.name} (you)` : m.name}</span>
                 {m.id === g.createdBy && <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">Creator</span>}
+                {m.guest && <span className="rounded-full bg-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700">Guest</span>}
               </div>
             ))}
           </div>
+          {g.createdBy === user?.id && (
+            <form onSubmit={(e) => { e.preventDefault(); addGuest.mutate(guestName); }} className={`${card} flex flex-col gap-3 p-4`}>
+              <label htmlFor="guest" className="font-semibold">Add a person without an account</label>
+              <div className="flex gap-2">
+                <input id="guest" className={input} value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="e.g. Rahul" maxLength={60} required />
+                <button type="submit" disabled={addGuest.isPending} className={`${btnPrimary} px-5`}>Add</button>
+              </div>
+              {addGuest.isError && <p role="alert" className="text-sm font-medium text-rose-700">Could not add. Try again.</p>}
+            </form>
+          )}
           {g.createdBy === user?.id && (
             <button
               onClick={() => { if (window.confirm(`Delete "${g.name}" and all its expenses? This cannot be undone.`)) delGroup.mutate(); }}

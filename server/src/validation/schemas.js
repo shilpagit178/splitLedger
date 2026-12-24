@@ -10,6 +10,8 @@ export const signupSchema = z.object({
   password: z.string().min(8).max(72),
 });
 
+export const guestSchema = z.object({ name: text(60) });
+
 export const loginSchema = z.object({
   email: z.string().trim().toLowerCase().min(1),
   password: z.string().min(1),

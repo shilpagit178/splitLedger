@@ -2,6 +2,7 @@ import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import Expense from "../src/models/Expense.js";
+import User from "../src/models/User.js";
 
 // must be set BEFORE the app is imported: the rate limiter reads it at import time
 process.env.AUTH_RATE_LIMIT = "1000";
@@ -126,6 +127,29 @@ describe("groups", () => {
       assert.equal((await api("GET", path, { token: users.rahul.token })).status, 404);
     }
   });
+
+  test("only the creator can add guests, and group details identify guests", async () => {
+    const path = `/api/groups/${group.id}/guests`;
+    assert.equal((await api("POST", path, {
+      token: users.amit.token,
+      body: { name: "Guest One" },
+    })).status, 403);
+
+    const { status, json } = await api("POST", path, {
+      token: users.shilpa.token,
+      body: { name: "Guest One" },
+    });
+    assert.equal(status, 201);
+    assert.deepStrictEqual(json.member, { id: json.member.id, name: "Guest One", guest: true });
+
+    const guest = await User.findById(json.member.id).select("+passwordHash");
+    assert.equal(guest.isGuest, true);
+    assert.equal(typeof guest.passwordHash, "string");
+
+    const details = await api("GET", `/api/groups/${group.id}`, { token: users.shilpa.token });
+    assert.equal(details.status, 200);
+    assert.ok(details.json.group.members.some((member) => member.id === json.member.id && member.guest === true));
+  });
 });
 
 describe("expenses and balances", () => {
@@ -198,6 +222,58 @@ describe("group deletion", () => {
     assert.equal((await api("DELETE", path, { token: users.amit.token })).status, 403);
     assert.equal((await api("DELETE", path, { token: users.shilpa.token })).status, 204);
     assert.equal(await Expense.countDocuments({ groupId: group.id }), 0);
+    assert.equal(await User.countDocuments({ isGuest: true }), 0);
     assert.equal((await api("GET", path, { token: users.shilpa.token })).status, 404);
+  });
+});
+
+describe("guests", () => {
+  before(async () => {
+    const created = await api("POST", "/api/groups", {
+      token: users.shilpa.token,
+      body: { name: "Guest test group" },
+    });
+    assert.equal(created.status, 201);
+    group = created.json.group;
+
+    const joined = await api("POST", "/api/groups/join", {
+      token: users.amit.token,
+      body: { inviteCode: group.inviteCode },
+    });
+    assert.equal(joined.status, 200);
+  });
+
+  const path = () => `/api/groups/${group.id}/guests`;
+  let guestId;
+
+  test("the creator adds a guest, who appears as a member without an email", async () => {
+    const { status, json } = await api("POST", path(), { token: users.shilpa.token, body: { name: "Meera" } });
+    assert.equal(status, 201);
+    guestId = json.member.id;
+    const details = await api("GET", `/api/groups/${group.id}`, { token: users.shilpa.token });
+    const meera = details.json.group.members.find((m) => m.id === guestId);
+    assert.equal(meera.name, "Meera");
+    assert.equal(meera.guest, true);
+    assert.equal(meera.email, undefined);
+  });
+
+  test("a non-creator member gets 403 and an outsider gets 404", async () => {
+    assert.equal((await api("POST", path(), { token: users.amit.token, body: { name: "X" } })).status, 403);
+    assert.equal((await api("POST", path(), { token: users.rahul.token, body: { name: "X" } })).status, 404);
+  });
+
+  test("an empty name is 400", async () => {
+    assert.equal((await api("POST", path(), { token: users.shilpa.token, body: { name: "  " } })).status, 400);
+  });
+
+  test("a guest can be the payer of an expense", async () => {
+    const body = {
+      description: "Taxi", totalPaise: 20000, payer: guestId, splitType: "equal",
+      participants: [{ userId: users.shilpa.id }, { userId: guestId }],
+    };
+    const { status } = await api("POST", `/api/groups/${group.id}/expenses`, { token: users.shilpa.token, body });
+    assert.equal(status, 201);
+    const bal = await api("GET", `/api/groups/${group.id}/balances`, { token: users.shilpa.token });
+    assert.equal(bal.json.balances[guestId], 10000);
   });
 });
