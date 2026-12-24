@@ -11,7 +11,9 @@ export default function AppShell() {
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-700 text-white">S</span>
             SplitLedger
           </Link>
-          <span className="hidden text-sm text-slate-700 sm:inline">{user?.name}</span>
+          <Link to="/profile" aria-label="Profile" className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-200 font-bold text-slate-800">
+            {user?.name[0]?.toUpperCase()}
+          </Link>
           <button onClick={logout} className="h-11 rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100">
             Log out
           </button>

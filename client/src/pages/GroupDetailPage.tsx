@@ -75,6 +75,9 @@ export default function GroupDetailPage() {
   const names = Object.fromEntries(g.members.map((m) => [m.id, m.name]));
   const who = (uid: string) => (uid === user?.id ? "You" : names[uid] ?? "Someone");
   const mine = balances.data?.balances[user?.id ?? ""] ?? 0;
+  const nm = (uid: string) => names[uid] ?? "Someone";
+  const lines = balances.data?.settlements.map((s) => `${nm(s.from)} pays ${nm(s.to)} ${formatPaise(s.amount)}`) ?? [];
+  const summary = `${g.name} - settle up\n${lines.length ? lines.join("\n") : "All settled up!"}`;
   
   function myPart(e: Expense) {
     const share = e.participants.find((p) => p.userId === user?.id)?.owedPaise ?? 0;
@@ -101,7 +104,7 @@ export default function GroupDetailPage() {
 
       <div className={`${card} p-5`}>
         <p className="text-sm text-slate-600">{mine > 0 ? "You are owed" : mine < 0 ? "You owe" : "You are all settled up"}</p>
-        <p className={`text-4xl font-bold ${mine > 0 ? "text-emerald-700" : mine < 0 ? "text-rose-700" : "text-slate-900"}`}>
+        <p className={`text-4xl font-bold tabular-nums ${mine > 0 ? "text-emerald-700" : mine < 0 ? "text-rose-700" : "text-slate-900"}`}>
           {formatPaise(Math.abs(mine))}
         </p>
       </div>
@@ -126,14 +129,14 @@ export default function GroupDetailPage() {
                 <div>
                   <p className="font-semibold">{e.description}</p>
                   <p className="text-sm text-slate-600">
-                    {who(e.payer)} paid {formatPaise(e.totalPaise)} · {new Date(e.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+                    {who(e.payer)} paid <span className="tabular-nums">{formatPaise(e.totalPaise)}</span> · {new Date(e.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
                   </p>
                 </div>
                 <div className="flex items-center gap-1">
                   {part && (
                     <div className="text-right">
                       <p className="text-xs text-slate-600">{part.label}</p>
-                      <p className={`font-bold ${part.tone}`}>{formatPaise(part.amount)}</p>
+                      <p className={`font-bold tabular-nums ${part.tone}`}>{formatPaise(part.amount)}</p>
                     </div>
                   )}
                   {(e.payer === user?.id || g.createdBy === user?.id) && (
@@ -160,7 +163,7 @@ export default function GroupDetailPage() {
           {balances.data?.settlements.map((s, i) => (
             <div key={i} className="flex items-center gap-3 border-t border-slate-200 py-3 first:border-t-0">
               <p className="flex-1">
-                {who(s.from)} {s.from === user?.id ? "pay" : "pays"} {who(s.to)} <b>{formatPaise(s.amount)}</b>
+                {who(s.from)} {s.from === user?.id ? "pay" : "pays"} {who(s.to)} <b className="tabular-nums">{formatPaise(s.amount)}</b>
               </p>
               {(s.from === user?.id || s.to === user?.id) && (
                 <button onClick={() => settle.mutate(s)} disabled={settle.isPending} className={`${btnSecondary} h-11 px-3 text-sm`}>
@@ -169,6 +172,10 @@ export default function GroupDetailPage() {
               )}
             </div>
           ))}
+          <a href={`https://wa.me/?text=${encodeURIComponent(summary)}`} target="_blank" rel="noreferrer"
+            className={`${btnPrimary} mt-3 flex items-center justify-center`}>
+            Share on WhatsApp
+          </a>
         </div>
       )}
 

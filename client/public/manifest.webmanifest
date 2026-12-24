@@ -1,0 +1,9 @@
+{
+  "name": "SplitLedger",
+  "short_name": "SplitLedger",
+  "start_url": "/groups",
+  "display": "standalone",
+  "background_color": "#f1f5f9",
+  "theme_color": "#047857",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
